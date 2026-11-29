@@ -1334,6 +1334,14 @@ class _BaseInstallScreen(QWidget):
         own_selected = self.own_selected
         has_own = bool(own_selected)
 
+        # Older Steam-compatible BO2 disc copies have steam_api.dll_sp instead of steam_api.dll
+        for k in ("t6mp", "t6zm", "t6sp"):
+            d = own_selected.get(k, {}).get("install_dir", "")
+            src, dst = os.path.join(d, "steam_api.dll_sp"), os.path.join(d, "steam_api.dll")
+            if d and os.path.isfile(src) and not os.path.exists(dst):
+                try: os.rename(src, dst)
+                except OSError: pass
+
         steam_sel = list(self.steam_selected or [])
         own_as_tuples = []
         for k, g in own_selected.items():
