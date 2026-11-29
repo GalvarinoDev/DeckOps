@@ -22,7 +22,7 @@ SD_CARD_PATTERNS = [
     "/run/media/*",
 ]
 
-# Maps game key to metadata for each supported title.
+# Game key -> metadata for every supported title.
 #
 # Most games use a mod client (cod4x, iw4x, plutonium) and have a protocol
 # URL that the wrapper script launches. Games with protocol "steam" are
@@ -157,7 +157,7 @@ GAMES = {
         "exe": "BlackOps3.exe",
         "protocol": "cleanops",
     },
-    # ── DISABLED 2026-09: AlterWare discontinuing Dec 2026 ──
+    # Disabled 2026-09. AlterWare is discontinuing T7x in Dec 2026.
     # "t7x": {
     #     "name": "Call of Duty: Black Ops III - T7x",
     #     "order": 7,
@@ -261,11 +261,9 @@ def find_steam_root():
 
 def _all_library_dirs(steam_root):
     """
-    Returns a deduplicated list of all steamapps directories to search.
-    Covers:
-      - The main Steam install
-      - Every path listed in libraryfolders.vdf
-      - SD card mount points via glob (handles any card name/label)
+    Every steamapps folder to search, without duplicates: the main Steam
+    install, each path in libraryfolders.vdf, and SD card mounts found by glob
+    (any card name or label).
     """
     seen = set()
     dirs = []
@@ -291,7 +289,7 @@ def _all_library_dirs(steam_root):
                 # Some SD card libraries use a SteamLibrary subfolder
                 add(os.path.join(path, "SteamLibrary", "steamapps"))
 
-    # 3. Brute-force SD card mount points — catches any card regardless of label
+    # 3. Every SD card mount point, so a card is found whatever its label
     for pattern in SD_CARD_PATTERNS:
         for match in glob.glob(pattern):
             if os.path.isdir(match):
@@ -303,8 +301,9 @@ def _all_library_dirs(steam_root):
 
 def parse_library_folders(steam_root):
     """
-    Returns all library root dirs (not steamapps subdirs).
-    Kept for backwards compatibility -- callers pass this to find_installed_games.
+    Library root folders (not their steamapps subfolders). Kept for older
+    callers that pass it to find_installed_games, which only uses the first
+    entry, as steam_root when none is given. It finds the libraries itself.
     """
     dirs = []
     if steam_root:
@@ -321,8 +320,8 @@ def parse_library_folders(steam_root):
 
 def find_installed_games(library_folders, steam_root=None):
     """
-    Scans all Steam library folders and returns a dict of installed DeckOps-supported games.
-    Keys are game keys (e.g. 'iw4mp'), values are game info dicts.
+    Installed DeckOps games from every Steam library, as a dict of game key
+    (e.g. 'iw4mp') to game info.
     """
     if steam_root is None and library_folders:
         steam_root = library_folders[0]
@@ -356,8 +355,8 @@ def find_installed_games(library_folders, steam_root=None):
             if not install_name:
                 continue
 
-            # Bit 4 = fully installed. 6 is installed with an update waiting;
-            # a first download that hasn't finished doesn't have the bit.
+            # Bit 4 = fully installed. 6 is installed with an update waiting.
+            # A first download that hasn't finished doesn't have the bit.
             if not state_flags or not int(state_flags) & 4:
                 continue
 
@@ -380,17 +379,16 @@ def find_installed_games(library_folders, steam_root=None):
 
 
 # --- Own installs
-# A game is found by its stock exe, in a folder of any name. The exe decides
-# the modes because a copy can lack one: a BO2 copy with only Campaign and
-# Zombies has no t6mp.exe or mp_*.ff. A folder with no stock exe is checked
-# for a map fastfile instead (_OWN_FASTFILES).
+# A game is found in a folder of any name by its stock exes and its map
+# fastfiles (_OWN_FASTFILES). A mode counts when either one is there, so a
+# copy without an exe is still found by its maps.
 
-# Default scan locations -- case-sensitive on Linux.
+# Default scan locations. Linux paths are case-sensitive, so both spellings are listed.
 OWN_SCAN_PATHS = [
     os.path.expanduser("~/Games"),
     os.path.expanduser("~/games"),
-    # /run/media/<user>/<label> (SteamOS user is deck; Bazzite/CachyOS use the
-    # login name), plus /run/media/<label> as older SteamOS mounted mmcblk0p1
+    # /run/media/<user>/<label> (the user is deck on SteamOS and the login name
+    # on Bazzite/CachyOS), plus /run/media/<label>, where older SteamOS mounted mmcblk0p1
     "/run/media/*/*/Games",
     "/run/media/*/*/games",
     "/run/media/*/Games",
@@ -410,15 +408,18 @@ for _k, _m in GAMES.items():
 
 # Copies without the stock exes, like Plutonium's full-game downloads, still
 # have one base-game MP map per game. A match counts every mode of that game.
-# Names match in any case, and "*" matches any folder. MW3 uses Seatown
-# because WaW also ships mp_dome.ff.
+# BO2 checks one map per mode because a copy can lack a mode: Campaign and
+# Zombies only has no mp_hijacked.ff. Names match in any case, and "*" matches
+# any folder. MW3 uses Seatown because WaW also ships mp_dome.ff.
 _OWN_FASTFILES = [
     (("zone", "english", "mp_crash.ff"),   ["cod4mp", "cod4sp"]),
     (("zone", "english", "mp_asylum.ff"),  ["t4sp", "t4mp"]),
     (("zone", "english", "mp_rust.ff"),    ["iw4sp", "iw4mp"]),
     (("zone", "english", "mp_seatown.ff"), ["iw5sp", "iw5mp"]),
     (("zone", "*", "mp_nuked.ff"),         ["t5sp", "t5mp"]),
-    (("zone", "all", "mp_hijacked.ff"),    ["t6sp", "t6mp", "t6zm"]),
+    (("zone", "all", "mp_hijacked.ff"),    ["t6mp"]),
+    (("zone", "all", "angola.ff"),         ["t6sp"]),
+    (("zone", "all", "zm_transit.ff"),     ["t6zm"]),
     (("zone", "mp_infection.ff"),          ["t7"]),
     (("mp_strikezone.ff",),                ["iw6sp", "iw6mp"]),
     (("mp_comeback.ff",),                  ["s1sp", "s1mp"]),
@@ -452,8 +453,8 @@ def _walk_games(root):
 def find_own_installed(extra_paths=None, on_progress=None):
     """
     Scan ~/Games, SD card Games folders and extra_paths (the Choose Folder
-    picks) for stock game exes. Exe names match in any case. The folder that
-    holds the exe becomes install_dir.
+    picks) for stock game exes and map fastfiles. Names match in any case.
+    The folder that holds them becomes install_dir.
 
     Returns the same dict as find_installed_games() plus "source": "own".
     """
@@ -487,13 +488,12 @@ def find_own_installed(extra_paths=None, on_progress=None):
         prog(f"Scanning {scan_dir}...")
         for dirpath, dirnames, filenames in _walk_games(scan_dir):
             exes = {f.lower(): f for f in filenames if f.lower() in _OWN_EXES}
-            hits = {k: f for low, f in exes.items() for k in _OWN_EXES[low]}
-            if not hits:
-                # No stock exe here. Shortcut appids come from exe_path, so it points where the exe would be
-                hits = {k: GAMES[k]["exe"] for k in _fastfile_keys(dirpath, dirnames, filenames)}
+            # A mode with maps but no stock exe points exe_path where the exe would be, since shortcut appids come from it
+            hits = {k: GAMES[k]["exe"] for k in _fastfile_keys(dirpath, dirnames, filenames)}
+            hits.update({k: f for low, f in exes.items() for k in _OWN_EXES[low]})
             if not hits:
                 continue
-            # Game root found; skip its subfolders
+            # Game root found. Its subfolders aren't scanned
             dirnames.clear()
             # A UO folder also ships CoD1's CoDSP/CoDMP. A separate CoD1 folder wins,
             # else CoD1 runs from the UO folder (Deluxe Edition is one folder)
@@ -502,7 +502,7 @@ def find_own_installed(extra_paths=None, on_progress=None):
                 if key in found:
                     continue
                 meta = GAMES[key]
-                # Ghosts SP falls back to the MP exe; use its own when present
+                # Ghosts SP falls back to the MP exe. Its own exe wins when present
                 exe_path = os.path.join(dirpath, exes.get(meta["exe"].lower(), fname))
                 hit = {
                     **meta,
@@ -515,7 +515,7 @@ def find_own_installed(extra_paths=None, on_progress=None):
                     uo_cod1.setdefault(key, hit)
                     continue
                 found[key] = hit
-                prog(f"  found {key}: {meta['name']} at {dirpath}" + ("" if exes else " (map files, no stock exe)"))
+                prog(f"  found {key}: {meta['name']} at {dirpath}" + ("" if fname.lower() in exes else " (map files, no stock exe)"))
 
     for key, hit in uo_cod1.items():
         if key not in found:
