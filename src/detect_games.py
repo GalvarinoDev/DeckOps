@@ -446,7 +446,9 @@ def _walk_games(root):
     """Walk every folder under root. os.walk skips symlinked folders, so a link loop can't trap it."""
     skip = {"__pycache__", "DeckOps-T7X"}
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in skip]
+        # Plutonium's client folder in a Wine prefix (LCD Heroic) has its own t6mp/t6zm/iw5mp/iw5sp.exe, not a game install
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in skip
+                       and not (d.lower() == "plutonium" and os.path.basename(dirpath).lower() == "local")]
         yield dirpath, dirnames, filenames
 
 
