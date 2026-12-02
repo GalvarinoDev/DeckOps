@@ -17,6 +17,7 @@ import os
 import json
 import re
 import threading
+import unicodedata
 from datetime import datetime
 
 from identity import CONFIG_PATH
@@ -336,9 +337,16 @@ def get_player_name() -> str | None:
     return load().get("player_name")
 
 
+def clean_player_name(name) -> str:
+    # Spaces and special characters break game saves (the name is also the MW1
+    # profile folder). Accents become the plain letter: Café -> Cafe
+    name = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9_-]", "", name)[:32]
+
+
 def set_player_name(name: str):
     """Save the player's chosen in-game name."""
-    _set("player_name", name.strip() if name else None)
+    _set("player_name", clean_player_name(name) or None)
 
 
 def get_steam_display_name(steam_root: str | None = None) -> str | None:

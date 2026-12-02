@@ -10,7 +10,7 @@ still pick LCD or OLED.
 """
 
 from qt import QWidget, QVBoxLayout, QHBoxLayout, QLineEdit
-from qt import Qt
+from qt import Qt, QRegularExpression, QRegularExpressionValidator
 
 import config as cfg
 from detect_hw import detect_os, detect_device
@@ -281,12 +281,14 @@ class SetupFlowScreen(QWidget):
         nl.addWidget(_lbl(
             "This is your in-game name for most mod clients: CoD4x, IW4x, "
             "and Plutonium (LCD offline mode). "
-            "Your Steam display name is filled in by default. Change it to whatever you want.",
+            "Your Steam display name is filled in by default. Change it to whatever you want. "
+            "Use letters, numbers, - and _ only. Spaces and special characters can stop your game saves from working.",
             13, C_DIM, align=Qt.AlignmentFlag.AlignLeft))
         nl.addSpacing(12)
         self._name_input = QLineEdit()
         self._name_input.setPlaceholderText("Player")
         self._name_input.setMaxLength(32)
+        self._name_input.setValidator(QRegularExpressionValidator(QRegularExpression(r"[A-Za-z0-9_-]{0,32}"), self._name_input))
         self._name_input.setFixedHeight(48)
         self._name_input.setFont(font(14))
         self._name_input.setStyleSheet(
@@ -556,18 +558,18 @@ class SetupFlowScreen(QWidget):
     def _show_name_section(self):
         """Show the player name input, pre-filled with Steam display name."""
         if not self._name_input.text():
-            saved = cfg.get_player_name()
+            saved = cfg.clean_player_name(cfg.get_player_name())
             if saved:
                 self._name_input.setText(saved)
             else:
-                steam_name = cfg.get_steam_display_name()
+                steam_name = cfg.clean_player_name(cfg.get_steam_display_name())
                 if steam_name:
                     self._name_input.setText(steam_name)
         self._show("_name_section")
 
     def _save_player_name(self):
         name = self._name_input.text().strip()
-        cfg.set_player_name(name if name else "Player")
+        cfg.set_player_name(cfg.clean_player_name(name) or "Player")
         cfg.set_game_source("both")
         if self._needs_primary_controller():
             self._show("_primary_controller_section")

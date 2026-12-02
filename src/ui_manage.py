@@ -13,7 +13,7 @@ from qt import (
     QLabel, QPushButton, QCheckBox, QProgressBar, QPlainTextEdit,
     QFrame, QSizePolicy, QMessageBox, QLineEdit, QSlider, QDialog,
 )
-from qt import Qt, QTimer, QObject, QEvent, pyqtSignal
+from qt import Qt, QTimer, QObject, QEvent, pyqtSignal, QRegularExpression, QRegularExpressionValidator
 from qt import QPixmap
 from qt import QGraphicsOpacityEffect
 
@@ -1421,6 +1421,7 @@ class ConfigureScreen(QWidget):
         self._name_input.setPlaceholderText("Enter player name...")
         self._name_input.setFixedHeight(40)
         self._name_input.setMaxLength(32)
+        self._name_input.setValidator(QRegularExpressionValidator(QRegularExpression(r"[A-Za-z0-9_-]{0,32}"), self._name_input))
         self._name_input.setStyleSheet(
             "QLineEdit{background:#2A2A3A;color:#FFF;border:1px solid #444;"
             "border-radius:6px;padding:0 10px;font-size:13px;}"
@@ -1431,7 +1432,7 @@ class ConfigureScreen(QWidget):
         save_btn.clicked.connect(self._save_name)
         nr.addWidget(self._name_input, stretch=1); nr.addWidget(save_btn)
         left.addLayout(nr)
-        self._name_note = _lbl("Sets your offline name for CoD4x, IW4x, AlterWare, T7X, and Plutonium. Does not affect CleanOps.", 10, C_DIM, align=Qt.AlignmentFlag.AlignLeft)
+        self._name_note = _lbl("Sets your offline name for CoD4x, IW4x, AlterWare, T7X, and Plutonium. Does not affect CleanOps. Letters, numbers, - and _ only. Spaces and special characters can stop your game saves from working.", 10, C_DIM, align=Qt.AlignmentFlag.AlignLeft)
         left.addWidget(self._name_note)
 
         # --- Left: Shader Cache (LCD only)
@@ -1519,7 +1520,7 @@ class ConfigureScreen(QWidget):
         # Refresh dynamic state
         model = cfg.get_deck_model() or "unknown"
         source_label = "Steam & Non-Steam"
-        player = cfg.get_player_name() or "Player"
+        player = cfg.clean_player_name(cfg.get_player_name()) or "Player"
         self._name_input.setText(player if player != "Player" else "")
 
         # Show hold/toggle only for Steam Deck LCD/OLED and Steam Machine
@@ -1702,7 +1703,7 @@ class ConfigureScreen(QWidget):
         threading.Thread(target=_run, daemon=True).start()
 
     def _save_name(self):
-        name = self._name_input.text().strip()
+        name = cfg.clean_player_name(self._name_input.text())
         if not name:
             self.status.setText("Please enter a name.")
             return
