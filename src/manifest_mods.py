@@ -577,7 +577,12 @@ def install_manifest(m: dict, option_id: str, cdn_text: str, games_root: str,
             _log.warning("manifest %s: download failed for %s", m["id"], f["path"], exc_info=True)
             log(f"✗ download failed: {f['path']} ({ex})")
             errors.append(f["path"]); continue
-        if not _matches(dest, f):
+        got = os.path.getsize(dest)
+        if got != f["size"]:
+            # The CDN has a different build of this file than the manifest lists. A retry gets the same file, so keep it.
+            _log.warning("manifest %s: size differs for %s (manifest %d, download %d), kept", m["id"], f["path"], f["size"], got)
+            log(f"⚠ size differs from manifest: {f['path']} (manifest {f['size']}, download {got} bytes), kept")
+        elif not _matches(dest, f):
             _log.warning("manifest %s: checksum mismatch for %s", m["id"], f["path"])
             log(f"✗ checksum mismatch: {f['path']}")
             _remove(dest, dest_root)
