@@ -40,6 +40,8 @@ IW-Pad and AlterWare do not repair the remote code execution (RCE) vulnerabiliti
 
 DeckOps supports Steam Deck (LCD and OLED), Steam Machine, Legion Go / Go S / Go 2, ROG Ally / Ally X / Xbox Ally X, MSI Claw 8, Retroid Pocket 6, and PC. It supports SteamOS, Bazzite, CachyOS, and Armada.
 
+Plutonium does not work at this time on ARM devices that use Armada. The Plutonium bootstrapper crashes in FEX, the x86 emulator that Armada uses. The fix must come from FEX or Plutonium. Until then, you cannot play World at War, Black Ops, Black Ops II, or Modern Warfare 3 through Plutonium on these devices. We are sorry about this. The crash affects only Plutonium.
+
 The AlterWare developer discontinued Ghosts and Advanced Warfare in September 2026. DeckOps will officially discontinue support for these games in January 2027.
 
 <details>
